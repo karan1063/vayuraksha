@@ -1,0 +1,203 @@
+/* Illustrated Scenes CSS: Animations & 800ms Cross-fade */
+
+.illustrated-hero-scene-wrapper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 2.2vh;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.scene-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transform: scale(1.015);
+  transition: opacity 800ms cubic-bezier(0.4, 0, 0.2, 1), transform 800ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: opacity, transform;
+}
+
+.scene-layer.active {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.scene-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+/* ==========================================================
+   SCENE 1: GOOD (0-50) ANIMATIONS
+   ========================================================== */
+
+/* Sun gentle pulse */
+@keyframes sunGlowPulse {
+  0%, 100% {
+    transform: translate(1000px, 110px) scale(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: translate(1000px, 110px) scale(1.04);
+    opacity: 1;
+  }
+}
+
+.sun-pulse {
+  animation: sunGlowPulse 6s ease-in-out infinite;
+  transform-origin: 0 0;
+}
+
+/* Cloud drifts */
+@keyframes floatCloud1 {
+  0% { transform: translateX(0); }
+  50% { transform: translateX(25px); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes floatCloud2 {
+  0% { transform: translateX(0); }
+  50% { transform: translateX(-35px); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes floatCloud3 {
+  0% { transform: translateX(0); }
+  50% { transform: translateX(18px); }
+  100% { transform: translateX(0); }
+}
+
+.cloud-1 { animation: floatCloud1 14s ease-in-out infinite; }
+.cloud-2 { animation: floatCloud2 18s ease-in-out infinite; }
+.cloud-3 { animation: floatCloud3 12s ease-in-out infinite; }
+
+/* Kite sway */
+@keyframes kiteFlutter {
+  0% {
+    transform: translate(1070px, 90px) rotate(-6deg);
+  }
+  50% {
+    transform: translate(1085px, 80px) rotate(8deg);
+  }
+  100% {
+    transform: translate(1070px, 90px) rotate(-6deg);
+  }
+}
+
+.kite-sway {
+  animation: kiteFlutter 4s ease-in-out infinite;
+  transform-origin: center center;
+}
+
+/* Football subtle hover */
+@keyframes ballBob {
+  0%, 100% { transform: translate(710px, 435px) translateY(0); }
+  50% { transform: translate(710px, 435px) translateY(-5px); }
+}
+
+.football-motion {
+  animation: ballBob 2.5s ease-in-out infinite;
+}
+
+/* ==========================================================
+   SCENE 2: AVERAGE (51-150) ANIMATIONS
+   ========================================================== */
+
+/* Haze ribbon drift */
+@keyframes driftHaze1 {
+  0% { transform: translateX(-40px); }
+  50% { transform: translateX(40px); }
+  100% { transform: translateX(-40px); }
+}
+
+@keyframes driftHaze2 {
+  0% { transform: translateX(30px); }
+  50% { transform: translateX(-30px); }
+  100% { transform: translateX(30px); }
+}
+
+.haze-1 { animation: driftHaze1 20s ease-in-out infinite; }
+.haze-2 { animation: driftHaze2 16s ease-in-out infinite; }
+
+/* Subtle floating haze particles */
+@keyframes floatParticles {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.haze-particles {
+  animation: floatParticles 7s ease-in-out infinite;
+}
+
+/* ==========================================================
+   SCENE 3: SERIOUS (151+) ANIMATIONS
+   ========================================================== */
+
+/* Heavy smog cloud layer drift */
+@keyframes smogDrift1 {
+  0% { transform: translateX(0); }
+  50% { transform: translateX(-40px); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes smogDrift2 {
+  0% { transform: translateX(0); }
+  50% { transform: translateX(35px); }
+  100% { transform: translateX(0); }
+}
+
+.smog-1 { animation: smogDrift1 22s ease-in-out infinite; }
+.smog-2 { animation: smogDrift2 18s ease-in-out infinite; }
+
+/* Ash & soot particles floating */
+@keyframes ashFloat {
+  0% {
+    transform: translateY(0) translateX(0);
+    opacity: 0.6;
+  }
+  50% {
+    transform: translateY(-15px) translateX(8px);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(0) translateX(0);
+    opacity: 0.6;
+  }
+}
+
+.ash-particles {
+  animation: ashFloat 5s ease-in-out infinite;
+}
+
+.ash-particles-dark {
+  animation: ashFloat 6.5s ease-in-out infinite reverse;
+}
+
+/* ==========================================================
+   ACCESSIBILITY: PREFERS-REDUCED-MOTION
+   ========================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .scene-layer {
+    transition: none !important;
+    transform: none !important;
+  }
+  .sun-pulse,
+  .cloud-1, .cloud-2, .cloud-3,
+  .kite-sway,
+  .football-motion,
+  .haze-1, .haze-2,
+  .haze-particles,
+  .smog-1, .smog-2,
+  .ash-particles,
+  .ash-particles-dark {
+    animation: none !important;
+    transform: none !important;
+  }
+}
