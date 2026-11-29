@@ -3,6 +3,7 @@ import { Header } from './components/Header';
 import { AtmosphereBackground } from './components/AtmosphereBackground';
 import { LocationSelector } from './components/LocationSelector';
 import { PersonaSelector } from './components/PersonaSelector';
+import { ResultsSection } from './components/results/ResultsSection';
 import { AQIHero } from './components/AQIHero';
 import { PollutantGauges } from './components/PollutantGauges';
 import { RiskBanner } from './components/RiskBanner';
@@ -15,6 +16,9 @@ import { SkeletonLoader } from './components/SkeletonLoader';
 import { Timeline } from './components/Timeline';
 import { SparklesIcon, RefreshCwIcon } from './components/Icons';
 import { getTailoredAdvice } from './utils/aqiUtils';
+import { detectInitialLanguage, translate } from './utils/i18n';
+import { findCityInfo } from './utils/cities';
+import { fetchLivePollutionBundle, formatTimeAgo } from './services/dataAdapter';
 import {
   fetchLiveAqi,
   requestAdvice,
@@ -24,7 +28,13 @@ import {
 import {
   getDeviceId,
   saveLocalPreferences,
-  getLocalPreferences
+  getLocalPreferences,
+  getSessionAqiData,
+  setSessionAqiData,
+  getSessionLocation,
+  setSessionLocation,
+  getSessionAnalysisBundle,
+  setSessionAnalysisBundle
 } from './services/storage';
 
 export default function App() {
@@ -34,19 +44,61 @@ export default function App() {
   const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
   const urlCity = urlParams?.get('city');
 
-  const [city, setCity] = useState(urlCity || (!initialPrefs.coords ? (initialPrefs.city || 'Bhopal') : ''));
-  const [coords, setCoords] = useState(initialPrefs.coords || null); // { lat, lng }
+  // Single Source of Truth for Location State: { name, lat, lon, source: 'gps' | 'manual' | 'search' }
+  const [location, setLocation] = useState(() => {
+    if (urlCity) {
+      const info = findCityInfo(urlCity);
+      return { name: info.name, lat: info.lat, lon: info.lon, source: 'search' };
+    }
+    const sessionLoc = getSessionLocation();
+    if (sessionLoc && sessionLoc.name && sessionLoc.lat && sessionLoc.lon) {
+      return sessionLoc;
+    }
+    if (initialPrefs.coords) {
+      return {
+        name: initialPrefs.city || 'Your location',
+        lat: initialPrefs.coords.lat,
+        lon: initialPrefs.coords.lng,
+        source: 'gps'
+      };
+    }
+    const defaultInfo = findCityInfo(initialPrefs.city || 'Bhopal');
+    return {
+      name: defaultInfo.name,
+      lat: defaultInfo.lat,
+      lon: defaultInfo.lon,
+      source: 'manual'
+    };
+  });
+
   const [persona, setPersona] = useState(initialPrefs.persona || 'daily_commuter');
-  const [language, setLanguage] = useState(initialPrefs.language || 'en');
+  const [language, setLanguage] = useState(() => detectInitialLanguage());
+  const [theme, setTheme] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('vayuraksha_theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return 'light';
+  });
+
+  // State for the dedicated 4-part Results Section (restores on refresh if analyzed in session)
+  const [analysisBundle, setAnalysisBundle] = useState(() => getSessionAnalysisBundle());
+  const [isAnalysisTriggered, setIsAnalysisTriggered] = useState(() => Boolean(getSessionAnalysisBundle()));
+  const [shouldScrollToResults, setShouldScrollToResults] = useState(false);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [analysisError, setAnalysisError] = useState(null);
+  const resultsRef = useRef(null);
 
   // Instant default initial state so interface is 100% visible on frame 0 (0ms)
+  // Aligned with real Open-Meteo Bhopal live baseline (AQI 110, Moderate) to prevent visual bounce on refresh
   const DEFAULT_INITIAL_AQI = {
     station_name: initialPrefs.station_name
       || (initialPrefs.coords ? 'Current location (Live GPS), India' : (initialPrefs.city ? `${initialPrefs.city}, India` : 'Bhopal, India')),
-    aqi: 97,
+    aqi: 110,
     dominant_pollutant: 'pm25',
-    pm25: 34.0,
-    pm10: 48.0,
+    pm25: 47.5,
+    pm10: 50.1,
     no2: 20.0,
     o3: 28.0,
     so2: 7.0,
@@ -60,9 +112,19 @@ export default function App() {
     data_type: initialPrefs.coords ? 'model' : 'station'
   };
 
-  // Single source of truth for AQI state & instant advice
-  const [aqiData, setAqiData] = useState(() => DEFAULT_INITIAL_AQI);
-  const [advice, setAdvice] = useState(() => getTailoredAdvice(DEFAULT_INITIAL_AQI, initialPrefs.persona || 'daily_commuter', initialPrefs.language || 'en'));
+  // Single source of truth for AQI state & instant advice (cached across refreshes)
+  const [aqiData, setAqiData] = useState(() => {
+    const sessionAqi = getSessionAqiData();
+    if (sessionAqi && typeof sessionAqi.aqi === 'number') {
+      return sessionAqi;
+    }
+    return DEFAULT_INITIAL_AQI;
+  });
+  const [advice, setAdvice] = useState(() => {
+    const sessionAqi = getSessionAqiData();
+    const baseAqi = (sessionAqi && typeof sessionAqi.aqi === 'number') ? sessionAqi : DEFAULT_INITIAL_AQI;
+    return getTailoredAdvice(baseAqi, initialPrefs.persona || 'daily_commuter', initialPrefs.language || 'en');
+  });
 
   const [isLoading, setIsLoading] = useState(false);
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
@@ -76,14 +138,20 @@ export default function App() {
 
   const isHi = language === 'hi';
 
-  // Update HTML body class for language typography
+  // Update HTML body and documentElement attributes
   useEffect(() => {
+    document.documentElement.lang = language;
     if (language === 'hi') {
       document.body.classList.add('lang-hi');
     } else {
       document.body.classList.remove('lang-hi');
     }
   }, [language]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.body.setAttribute('data-theme', theme);
+  }, [theme]);
 
   // Load history list on startup
   const loadHistory = useCallback(async () => {
@@ -99,7 +167,9 @@ export default function App() {
   // Handle Plan Generation: Super ultra-fast two-stage loading
   // Stage 1: Instant AQI (~30-60ms) updates Hero, Gauges, Scene & tailored advice TOGETHER
   // Stage 2: Deep AI advice upgrades in background without blocking UI
-  const handleGetPlan = useCallback(async (customCity = null, customCoords = null) => {
+  const handleGetPlan = useCallback(async (locOverride = null) => {
+    const activeLoc = locOverride || location;
+
     // 1. Abort previous in-flight request
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -109,40 +179,53 @@ export default function App() {
     const reqId = ++currentRequestIdRef.current;
 
     setIsLoading(true);
+    setAnalysisLoading(true);
     setErrorMessage(null);
+    setAnalysisError(null);
+    setIsAnalysisTriggered(true);
 
-    // Determine target location: coordinates take priority if provided/active
-    let targetCoords = null;
-    let targetCity = null;
-
-    if (customCoords !== null && customCoords !== undefined) {
-      targetCoords = customCoords;
-      targetCity = null;
-    } else if (customCity !== null && customCity !== undefined) {
-      targetCoords = null;
-      targetCity = customCity;
-    } else if (coords) {
-      targetCoords = coords;
-      targetCity = null;
-    } else {
-      targetCity = city || 'Bhopal';
-    }
+    // Unified Data-Adapter fetch for full normalized Results bundle
+    fetchLivePollutionBundle({
+      lat: activeLoc.lat,
+      lng: activeLoc.lon,
+      city: activeLoc.source === 'gps' ? null : activeLoc.name,
+      source: activeLoc.source,
+      signal: abortController.signal
+    }).then((bundle) => {
+      if (reqId !== currentRequestIdRef.current) return;
+      if (bundle) {
+        // If GPS mode and we obtained a friendly city name from reverse geocoding
+        if (activeLoc.source === 'gps' && bundle.city && bundle.city !== 'Current Location') {
+          setLocation(prev => {
+            const updated = prev.source === 'gps' ? { ...prev, name: bundle.city } : prev;
+            setSessionLocation(updated);
+            return updated;
+          });
+        }
+        setAnalysisBundle(bundle);
+        setSessionAnalysisBundle(bundle);
+        setAnalysisLoading(false);
+      }
+    }).catch((err) => {
+      if (err.name === 'AbortError') return;
+      if (reqId !== currentRequestIdRef.current) return;
+      console.warn('[App] DataAdapter fetch notice:', err);
+      setAnalysisError(err.message || 'Unable to load pollution bundle');
+      setAnalysisLoading(false);
+    });
 
     // STAGE 1: Super ultra fast instant AQI fetch (~30-60ms)
-    // Updates Hero, Pollutants, Scene & tailored advice TOGETHER in one instant frame!
     fetchLiveAqi({
-      lat: targetCoords?.lat,
-      lng: targetCoords?.lng,
-      city: targetCity,
+      lat: activeLoc.lat,
+      lng: activeLoc.lon,
+      city: activeLoc.source === 'gps' ? null : activeLoc.name,
       signal: abortController.signal
     }).then((instantAqi) => {
       if (reqId !== currentRequestIdRef.current) return;
       if (instantAqi) {
         setAqiData(instantAqi);
+        setSessionAqiData(instantAqi);
         setAdvice(getTailoredAdvice(instantAqi, persona, language));
-        if (instantAqi.station_name && !targetCoords) {
-          setCity(instantAqi.station_name);
-        }
       }
     }).catch((err) => {
       if (err.name === 'AbortError') return;
@@ -151,16 +234,16 @@ export default function App() {
     // STAGE 2: Deep personalized AI advice generation in background
     try {
       const response = await requestAdvice({
-        lat: targetCoords?.lat,
-        lng: targetCoords?.lng,
-        city: targetCity,
+        lat: activeLoc.lat,
+        lng: activeLoc.lon,
+        city: activeLoc.source === 'gps' ? null : activeLoc.name,
         persona,
         language,
         deviceId,
         signal: abortController.signal
       });
 
-      // Ignore out-of-order responses (stale response cannot overwrite newer one)
+      // Ignore out-of-order responses
       if (reqId !== currentRequestIdRef.current) return;
 
       const newAqi = response.aqi_data;
@@ -168,34 +251,29 @@ export default function App() {
 
       // Single source of truth update
       setAqiData(newAqi);
+      setSessionAqiData(newAqi);
       setAdvice(newAdvice);
+      setSessionLocation(activeLoc);
 
-      // Update location city only if manual search, not overriding GPS
-      if (newAqi?.station_name && !targetCoords) {
-        setCity(newAqi.station_name);
-      }
-
-      // Save user profile preferences including detected live location
+      // Save user profile preferences
       saveLocalPreferences({
         persona,
         language,
-        city: targetCoords ? (newAqi?.station_name || 'Current Location') : (newAqi?.station_name || targetCity || city),
-        coords: targetCoords,
+        city: activeLoc.name,
+        coords: activeLoc.source === 'gps' ? { lat: activeLoc.lat, lng: activeLoc.lon } : null,
         station_name: newAqi?.station_name
       });
       saveProfile({
         deviceId,
         persona,
-        city: targetCoords ? (newAqi?.station_name || 'Current Location') : (newAqi?.station_name || targetCity || city),
+        city: activeLoc.name,
         language
       });
 
       // Refresh history list
       loadHistory();
     } catch (err) {
-      if (err.name === 'AbortError') {
-        return; // Deliberately cancelled by newer user action
-      }
+      if (err.name === 'AbortError') return;
       if (reqId !== currentRequestIdRef.current) return;
       console.warn("AI advice loading notice:", err);
     } finally {
@@ -203,57 +281,98 @@ export default function App() {
         setIsLoading(false);
       }
     }
-  }, [city, coords, persona, language, deviceId, isHi, loadHistory]);
+  }, [location, persona, language, deviceId, loadHistory]);
 
-  // Initial load: prioritize live GPS location automatically so the site opens directly with live location
+  // Initial load: prioritize live GPS location automatically or restore session city
   useEffect(() => {
+    // Always start at the very top of the page on load / refresh
+    if (typeof window !== 'undefined') {
+      if ('scrollRestoration' in window.history) {
+        window.history.scrollRestoration = 'manual';
+      }
+      window.scrollTo(0, 0);
+    }
+
     // 1. If explicit ?city= in URL, respect user URL parameter
     if (urlCity) {
-      handleGetPlan(urlCity, null);
+      const info = findCityInfo(urlCity);
+      const loc = { name: info.name, lat: info.lat, lon: info.lon, source: 'search' };
+      setLocation(loc);
+      setSessionLocation(loc);
+      handleGetPlan(loc);
       return;
     }
 
-    // 2. If browser supports geolocation, immediately track live position on startup
+    // 2. Check if user already had an active manual/searched city in the active session
+    const sessionLoc = getSessionLocation();
+    if (sessionLoc && sessionLoc.source !== 'gps') {
+      handleGetPlan(sessionLoc);
+      return;
+    }
+
+    // 3. If session had GPS coordinates, immediately start plan with them to prevent jump
+    if (sessionLoc && sessionLoc.source === 'gps') {
+      handleGetPlan(sessionLoc);
+    }
+
+    // 4. If browser supports geolocation, query position
     if (navigator.geolocation) {
-      setIsDetectingLocation(true);
+      if (!sessionLoc) setIsDetectingLocation(true);
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          const newCoords = {
-            lat: parseFloat(pos.coords.latitude.toFixed(5)),
-            lng: parseFloat(pos.coords.longitude.toFixed(5))
-          };
-          setCoords(newCoords);
+          const lat = parseFloat(pos.coords.latitude.toFixed(5));
+          const lon = parseFloat(pos.coords.longitude.toFixed(5));
           setIsDetectingLocation(false);
-          handleGetPlan(null, newCoords);
+          const newLoc = {
+            name: 'Your location',
+            lat,
+            lon,
+            source: 'gps'
+          };
+          setLocation(newLoc);
+          setSessionLocation(newLoc);
+          handleGetPlan(newLoc);
         },
         (err) => {
           console.warn("Auto-geolocation on load notice:", err);
           setIsDetectingLocation(false);
-          // If GPS denied/failed, fall back to previously saved coords or city
-          if (initialPrefs.coords) {
-            handleGetPlan(null, initialPrefs.coords);
+          // If GPS denied/failed, fall back to saved session city or default city
+          if (sessionLoc) {
+            handleGetPlan(sessionLoc);
           } else {
-            handleGetPlan(initialPrefs.city || 'Bhopal', null);
+            const defaultCity = findCityInfo('Bhopal');
+            const loc = {
+              name: defaultCity.name,
+              lat: defaultCity.lat,
+              lon: defaultCity.lon,
+              source: 'manual'
+            };
+            setLocation(loc);
+            setSessionLocation(loc);
+            handleGetPlan(loc);
           }
         },
         {
           timeout: 6000,
           enableHighAccuracy: true,
-          maximumAge: 60000 // Reuse recent accurate reading if available
+          maximumAge: 60000
         }
       );
-
-      // If we already had saved coords from a previous session, fetch immediately for them
-      // so the user gets instant live AQI without waiting for the GPS handshake
-      if (initialPrefs.coords) {
-        handleGetPlan(null, initialPrefs.coords);
-      }
-    } else if (initialPrefs.coords) {
-      handleGetPlan(null, initialPrefs.coords);
+    } else if (sessionLoc) {
+      handleGetPlan(sessionLoc);
     } else {
-      handleGetPlan(initialPrefs.city || 'Bhopal', null);
+      const defaultCity = findCityInfo('Bhopal');
+      const loc = {
+        name: defaultCity.name,
+        lat: defaultCity.lat,
+        lon: defaultCity.lon,
+        source: 'manual'
+      };
+      setLocation(loc);
+      setSessionLocation(loc);
+      handleGetPlan(loc);
     }
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Geolocation trigger with robust timeout and high accuracy
   const handleUseLocation = () => {
@@ -271,28 +390,33 @@ export default function App() {
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const newCoords = {
-          lat: parseFloat(pos.coords.latitude.toFixed(5)),
-          lng: parseFloat(pos.coords.longitude.toFixed(5))
-        };
-        setCoords(newCoords);
+        const lat = parseFloat(pos.coords.latitude.toFixed(5));
+        const lon = parseFloat(pos.coords.longitude.toFixed(5));
         setIsDetectingLocation(false);
-        handleGetPlan(null, newCoords);
+        const newLoc = {
+          name: 'Your location',
+          lat,
+          lon,
+          source: 'gps'
+        };
+        setLocation(newLoc);
+        setSessionLocation(newLoc);
+        handleGetPlan(newLoc);
       },
       (err) => {
         setIsDetectingLocation(false);
         console.warn("Geolocation denied or error:", err);
 
         let userMsg = "";
-        if (err.code === 1) { // PERMISSION_DENIED
+        if (err.code === 1) {
           userMsg = isHi
             ? "ब्राउज़र में लोकेशन अनुमति ब्लॉक है। कृपया एड्रेस बार में 🔒 या लोकेशन आइकन पर क्लिक करके 'Allow' करें।"
             : "Location permission was denied. Please allow location access in your browser address bar (click 🔒 icon).";
-        } else if (err.code === 2) { // POSITION_UNAVAILABLE
+        } else if (err.code === 2) {
           userMsg = isHi
             ? "सटीक जीपीएस पोजीशन नहीं मिल पाई (लैपटॉप पर वाई-फाई लोकेशन सेवा बंद हो सकती है)। कृपया नीचे दिए गए लोकप्रिय शहरों में से चुनें या अपना शहर टाइप करें।"
             : "GPS position unavailable from your device/Wi-Fi. Please type your city name or pick from the popular cities below.";
-        } else if (err.code === 3) { // TIMEOUT
+        } else if (err.code === 3) {
           userMsg = isHi
             ? "लोकेशन खोजने में समय समाप्त हो गया। कृपया दोबारा क्लिक करें या नीचे अपना शहर टाइप करें।"
             : "Location request timed out. Please try clicking again or type your city name manually.";
@@ -306,42 +430,50 @@ export default function App() {
       {
         timeout: 15000,
         enableHighAccuracy: true,
-        maximumAge: 0 // Force fresh reading
+        maximumAge: 0
       }
     );
   };
 
-  const handleCitySelect = (selectedCity) => {
-    setCity(selectedCity);
-    setCoords(null);
-    handleGetPlan(selectedCity, null);
+  const handleLocationChange = (newLoc) => {
+    setLocation(newLoc);
+    setSessionLocation(newLoc);
+    handleGetPlan(newLoc);
   };
 
-  const handleClearCoords = () => {
-    setCoords(null);
-    setCity('Bhopal');
-    handleGetPlan('Bhopal', null);
-  };
-
-  const handleToggleLanguage = () => {
-    const nextLang = language === 'en' ? 'hi' : 'en';
-    setLanguage(nextLang);
-    setAdvice(getTailoredAdvice(activeAqiData, persona, nextLang));
-    saveLocalPreferences({ language: nextLang });
+  const handleSwitchToManual = () => {
+    const fallbackCity = location.name && location.name !== 'Your location' ? location.name : 'Delhi NCR';
+    const cityInfo = findCityInfo(fallbackCity);
+    const newLoc = {
+      name: cityInfo.name,
+      lat: cityInfo.lat,
+      lon: cityInfo.lon,
+      source: 'manual'
+    };
+    setLocation(newLoc);
+    setSessionLocation(newLoc);
+    handleGetPlan(newLoc);
   };
 
   const handleSelectHistoryEntry = (entry) => {
     if (entry.station) {
-      setCoords(null);
-      setCity(entry.station);
-      handleGetPlan(entry.station, null);
+      const cityInfo = findCityInfo(entry.station);
+      const newLoc = {
+        name: cityInfo.name,
+        lat: cityInfo.lat,
+        lon: cityInfo.lon,
+        source: 'manual'
+      };
+      setLocation(newLoc);
+      setSessionLocation(newLoc);
+      handleGetPlan(newLoc);
     }
   };
 
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [activeDemoScene, setActiveDemoScene] = useState(null);
 
-  // URL param ?demo=1 detection with immediate history.replaceState to keep address bar clean
+  // URL param ?demo=1 detection
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
@@ -440,7 +572,6 @@ export default function App() {
     return 'serious';
   }, [liveAqi]);
 
-  // Synchronize data-scene on html root and body for smooth 600-800ms CSS transitions
   useEffect(() => {
     document.documentElement.setAttribute('data-scene', currentScene);
     document.body.setAttribute('data-scene', currentScene);
@@ -451,11 +582,20 @@ export default function App() {
       {/* Atmospheric layer reflecting current scene */}
       <AtmosphereBackground aqi={liveAqi} />
 
-      <div className="app-container" data-scene={currentScene}>
+      <div className="app-container" data-scene={currentScene} data-theme={theme}>
         {/* Navigation / Header */}
         <Header
           language={language}
-          onToggleLanguage={handleToggleLanguage}
+          onSetLanguage={(l) => {
+            setLanguage(l);
+            try { localStorage.setItem('vayuraksha_lang', l); } catch {}
+          }}
+          theme={theme}
+          onToggleTheme={() => {
+            const next = theme === 'dark' ? 'light' : 'dark';
+            setTheme(next);
+            try { localStorage.setItem('vayuraksha_theme', next); } catch {}
+          }}
           onOpenHistory={() => setIsHistoryOpen(true)}
           historyCount={historyList.length}
         />
@@ -483,21 +623,24 @@ export default function App() {
           language={language}
           onUseCurrentLocation={handleUseLocation}
           isDetectingLocation={isDetectingLocation}
+          location={location}
+          sourceInfo={analysisBundle?.sourceInfo}
         />
 
-        <Timeline lat={coords?.lat} lng={coords?.lng} city={city} currentAqi={liveAqi} />
+        <Timeline lat={location.lat} lng={location.lon} city={location.name} currentAqi={liveAqi} />
 
         {/* Interactive Control Hub: Location + Persona Picker */}
         <section className="control-hub glass-panel">
           <LocationSelector
-            city={city}
-            coords={coords}
-            onCityChange={handleCitySelect}
+            location={location}
+            onLocationChange={handleLocationChange}
             onUseCurrentLocation={handleUseLocation}
-            onClearCoords={handleClearCoords}
+            onSwitchToManual={handleSwitchToManual}
             isDetectingLocation={isDetectingLocation}
             language={language}
           />
+
+          <div className="hub-divider" />
 
           <PersonaSelector
             selectedPersona={persona}
@@ -509,26 +652,74 @@ export default function App() {
             language={language}
           />
 
+          <div className="hub-divider" />
+
           <div className="plan-btn-wrapper">
             <button
-              className="btn-primary"
-              onClick={() => handleGetPlan()}
-              disabled={isLoading}
+              className="btn-analyze-prominent"
+              onClick={() => {
+                setShouldScrollToResults(true);
+                handleGetPlan();
+              }}
+              disabled={isLoading || !location?.name || !persona}
             >
               {isLoading ? (
                 <>
-                  <RefreshCwIcon size={18} className="animate-spin" />
-                  <span>{isHi ? "डेटा विश्लेषित हो रहा है..." : "Analyzing Live Smog Data..."}</span>
+                  <RefreshCwIcon size={20} className="animate-spin" />
+                  <span>{isHi ? "लाइव स्मॉग डेटा विश्लेषित हो रहा है..." : "Analyzing Live Smog Data..."}</span>
                 </>
               ) : (
                 <>
-                  <SparklesIcon size={18} />
-                  <span>{isHi ? "मेरी व्यक्तिगत सुरक्षा योजना प्राप्त करें" : "Get My Action Plan"}</span>
+                  <SparklesIcon size={20} />
+                  <span>{isHi ? "स्मॉग डेटा विश्लेषित करें" : "Analyze Smog Data"}</span>
                 </>
               )}
             </button>
+
+            {/* Honest Trust Line: Always reflects real data service source and agrees with hero tag */}
+            <div className="analyze-trust-line">
+              {(() => {
+                const isTrustModelled = analysisBundle?.sourceInfo?.isModelled ?? (activeAqiData?.data_type === 'model' || activeAqiData?.data_type === 'modelled');
+                if (isTrustModelled) {
+                  return translate(language, 'app.trustLineModelled');
+                }
+                const realStation = analysisBundle?.sourceInfo?.stationName || (activeAqiData?.data_type === 'station' ? activeAqiData?.station_name : null) || 'CPCB Monitoring Station';
+                const trustUpdatedAt = analysisBundle?.sourceInfo?.updatedAt || activeAqiData?.updated_at;
+                return translate(language, 'app.trustLineLive', {
+                  station: realStation,
+                  time: formatTimeAgo(trustUpdatedAt, language)
+                });
+              })()}
+            </div>
+
+            {!location?.name ? (
+              <div className="analyze-helper-text">
+                {isHi ? "⚠️ कृपया विश्लेषण के लिए शहर खोजें या जीपीएस चालू करें" : "⚠️ Please search a city or enable GPS to analyze data"}
+              </div>
+            ) : !persona ? (
+              <div className="analyze-helper-text">
+                {isHi ? "⚠️ कृपया ऊपर एक प्रोफ़ाइल चुनें" : "⚠️ Please select a persona profile above"}
+              </div>
+            ) : null}
           </div>
         </section>
+
+        {/* Dedicated 4-Part Smog Results Section */}
+        {isAnalysisTriggered && (
+          <ResultsSection
+            data={analysisBundle}
+            location={location}
+            persona={persona}
+            language={language}
+            isLoading={analysisLoading}
+            error={analysisError}
+            onRetry={() => handleGetPlan()}
+            onRefresh={() => handleGetPlan()}
+            isRefreshing={analysisLoading}
+            resultsRef={resultsRef}
+            autoScroll={shouldScrollToResults}
+          />
+        )}
 
         <PollutantGauges aqiData={activeAqiData} language={language} />
         <RiskBanner advice={advice} language={language} />
@@ -537,28 +728,28 @@ export default function App() {
           aqiData={activeAqiData}
           persona={persona}
           language={language}
-          city={city}
-          coords={coords}
+          city={location.name}
+          coords={{ lat: location.lat, lng: location.lon }}
         />
 
         {/* Bottom Actions: WhatsApp Share */}
         {activeAqiData && advice && (
-              <div className="bottom-actions-bar">
-                <WhatsAppShare
-                  aqiData={activeAqiData}
-                  advice={advice}
-                  persona={persona}
-                  language={language}
-                />
+          <div className="bottom-actions-bar">
+            <WhatsAppShare
+              aqiData={activeAqiData}
+              advice={advice}
+              persona={persona}
+              language={language}
+            />
 
-                <button
-                  className="btn-secondary"
-                  onClick={() => setIsHistoryOpen(true)}
-                >
-                  {isHi ? "इतिहास देखें (" + historyList.length + ")" : "View History (" + historyList.length + ")"}
-                </button>
-              </div>
-            )}
+            <button
+              className="btn-secondary"
+              onClick={() => setIsHistoryOpen(true)}
+            >
+              {isHi ? "इतिहास देखें (" + historyList.length + ")" : "View History (" + historyList.length + ")"}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* History Slide-over Drawer */}

@@ -137,6 +137,19 @@
 | Variable | Description | Default |
 |---|---|---|
 | `VITE_API_URL` | Base URL pointing to the Django backend | `http://localhost:8000` |
+| `VITE_AQI_SOURCE` | Active air quality data provider adapter (`backend_waqi_openmeteo` / `waqi` / `cpcb` / `openaq`) | `backend_waqi_openmeteo` |
+
+#### 🔄 Where to Swap the Air Quality Data Source
+All pollution data fetching, hourly forecasting, and pollutant normalizations are consolidated into a single adapter:
+👉 **`frontend/src/services/dataAdapter.js`**
+
+- **To swap the API source:** Simply update `CURRENT_SOURCE_PROVIDER` at the top of [dataAdapter.js](file:///c:/Users/bajaj/OneDrive/Documents/google%20prompt%20wars%20-6/frontend/src/services/dataAdapter.js) or pass the `VITE_AQI_SOURCE` environment variable.
+- Supported adapter targets:
+  - `backend_waqi_openmeteo`: Uses the local/hosted Django `/api/aqi` & `/api/timeline` engine (WAQI live station feed + Copernicus CAMS dispersion model).
+  - `waqi`: Connects directly to the WAQI JSON feed API (`https://api.waqi.info/feed/`).
+  - `cpcb`: Central Pollution Control Board (CPCB) station feed.
+  - `openaq`: OpenAQ v2 REST endpoints.
+- If any external provider experiences downtime or missing sensors, `dataAdapter.js` automatically applies safe NAAQS limits and generates a resilient fallback so the UI never crashes.
 
 ---
 
@@ -321,3 +334,46 @@ All 11 test cases will execute:
 5. Add the Environment Variable:
    - `VITE_API_URL`: `https://your-backend-app.onrender.com`
 6. Deploy!
+
+---
+
+## 🔒 Security & Code Review Hardening
+
+- **Zero Hardcoded Secrets**: All API tokens (`WAQI_TOKEN`, `LLM_API_KEY`, `DJANGO_SECRET_KEY`) reside exclusively in environment variables (`.env`, gitignored). Frontend makes zero direct third-party API calls with secret keys; all live station requests proxy securely through Django DRF endpoints (`/api/aqi`, `/api/advice`, `/api/timeline`).
+- **Input Sanitization & Validation**:
+  - Location input is strictly sanitized and validated (`utils/sanitizer.js`): trimmed, capped at 80 characters, and restricted to letters (Latin and Devanagari), spaces, commas, and hyphens.
+  - HTML tags and script injection characters are stripped. No `innerHTML` or `dangerouslySetInnerHTML` is used anywhere in the codebase.
+- **Strict Response Schema & Type Guards**: Every backend and adapter payload validates finite numbers and presence of required fields (`dataAdapter.validateAqiPayload`). Fallbacks guarantee safe rendering on malformed or down external feeds.
+- **Privacy & Geolocation**:
+  - Raw GPS coordinates are never stored in `localStorage` or leaked in share cards (`ShareCardModal` sanitizes location to city name only).
+  - Browser geolocation failures (denied, timeout, unavailable) are caught gracefully with localized user guidance.
+- **Content-Security-Policy**: Enforced via meta tag in `frontend/index.html` preventing unauthorized scripts, framing, and content exfiltration.
+- **Safe LocalStorage**: Restricted strictly to theme (`vayuraksha_theme`), language (`vayuraksha_lang`), and date-keyed checklist state (`vayuraksha_chk_...`), fully guarded in `try/catch` to support private/incognito browsing.
+
+---
+
+## 🧪 Testing Suite (Vitest + React Testing Library)
+
+The application includes a comprehensive test suite covering core business logic, safety constraints, edge boundaries, and UI components.
+
+### Running Tests
+
+```bash
+cd frontend
+
+# Run complete test suite once
+npm test
+
+# Run tests in watch mode during development
+npm run test:watch
+```
+
+### Test Coverage Highlights
+- **NAQI Boundaries (`src/test/aqi.test.js`)**: Tests all 6 Indian National AQI bands (0-50 Good, 51-100 Satisfactory, 101-200 Moderate, 201-300 Poor, 301-400 Very Poor, 401+ Severe), color hex contracts, and negative/out-of-bounds safety.
+- **Scale Bar Marker Percent (`src/test/aqi.test.js`)**: Tests piecewise linear interpolation mapping AQI values across the 6 scale ticks to exact percentage positions (0 to 100%).
+- **Input Sanitizer (`src/test/sanitizer.test.js`)**: Tests whitespace trimming, 80-char truncation, XSS/tag stripping, Devanagari/Hindi character support, and character whitelist validation.
+- **Diurnal Forecast Estimator (`src/test/forecast.test.js`)**: Verifies that 24-hour estimated diurnal profiles are non-flat (>= 20% diurnal spread), computes valid cleanest and worst exposure windows, and ensures Day 1 average matches the dashboard AQI.
+- **Checklist Daily Reset (`src/test/checklist.test.js`)**: Tests localStorage persistence of checked items and verifies automatic reset when date changes (`isChecklistExpired`).
+- **Location State & Caching (`src/test/location.test.js`)**: Tests city registry resolution, safe fallback coordinates for arbitrary queries, and 10-minute cache key generation.
+- **Dashboard Card Component Render (`src/test/dashboardCard.test.jsx`)**: Verifies rendering of the large AQI number, NAQI category pill, pollutant sub-metrics, and accessible refresh icon button.
+

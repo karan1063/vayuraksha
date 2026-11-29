@@ -1,0 +1,117 @@
+{
+  "app": {
+    "title": "VayuRaksha",
+    "subtitle": "Urban Air Quality & Smog Defense",
+    "trustLineModelled": "Modelled data from CAMS / Open-Meteo • Updated hourly",
+    "trustLineLive": "Live data from {station} • Updated {time}",
+    "trustLine": "Modelled data from CAMS / Open-Meteo • Updated hourly"
+  },
+  "nav": {
+    "viewHistory": "View History",
+    "lightMode": "Switch to Light Mode",
+    "darkMode": "Switch to Dark Mode",
+    "share": "Share Card"
+  },
+  "steps": {
+    "step1": "1",
+    "locationTitle": "Choose Location",
+    "step2": "2",
+    "personaTitle": "Select Your Persona",
+    "analyzeBtn": "Analyze Smog Data",
+    "analyzingBtn": "Analyzing Live Smog Data...",
+    "helperLocation": "Please search a city or enable GPS to analyze data",
+    "helperPersona": "Please select a persona profile above"
+  },
+  "search": {
+    "placeholder": "Search city, colony or station (e.g. Delhi, Bandra, Indirapuram)...",
+    "searchBtn": "Search",
+    "locatingGps": "Locating GPS...",
+    "gpsActive": "GPS Active",
+    "useGps": "Use GPS",
+    "viaGps": "(via GPS)",
+    "switchToManual": "Switch to manual city",
+    "quickPicks": "Quick picks:",
+    "moreCities": "More"
+  },
+  "personas": {
+    "daily_commuter": {
+      "title": "Daily Commuter",
+      "desc": "Metro/road travel, peak smog hours"
+    },
+    "family_with_toddlers": {
+      "title": "Family with Toddlers",
+      "desc": "Nursery air seal, play timing"
+    },
+    "elderly_at_home": {
+      "title": "Elderly at Home",
+      "desc": "Respiratory defense, humidifier care"
+    },
+    "student": {
+      "title": "Student",
+      "desc": "Campus transit, study hours"
+    },
+    "outdoor_worker": {
+      "title": "Outdoor Worker",
+      "desc": "Particulate shield, N95 seal"
+    }
+  },
+  "aqi": {
+    "scale": "Indian AQI Scale (NAQI / CPCB)",
+    "good": "Good",
+    "satisfactory": "Satisfactory",
+    "moderate": "Moderate",
+    "poor": "Poor",
+    "very_poor": "Very Poor",
+    "severe": "Severe",
+    "dominant": "Dominant Pollutant",
+    "safeLimit": "Safe Limit",
+    "lastUpdated": "Last updated",
+    "minAgo": "min ago",
+    "justNow": "just now",
+    "refresh": "Refresh Live Data",
+    "station": "Station / Location",
+    "modelledEstimate": "MODELLED ESTIMATE",
+    "liveStation": "LIVE STATION"
+  },
+  "forecast": {
+    "title": "Air Quality Forecast & Exposure Windows",
+    "next24Hours": "Next 24 Hours",
+    "threeDays": "3 Days",
+    "bestWindow": "Best Window",
+    "worstWindow": "Avoid Window",
+    "bestDay": "Best day",
+    "worstDay": "Worst day",
+    "now": "Now",
+    "estimatedNotice": "Estimated based on local dispersion model",
+    "personaAdvicePrefix": "Personalized Routine Tip:",
+    "flatNotice": "AQI stays {category} all day. Limit exposure throughout."
+  },
+  "checklist": {
+    "title": "Today's Action Plan for",
+    "subtitle": "Tailored daily defense based on real-time AQI and vulnerability",
+    "doCol": "Do",
+    "avoidCol": "Avoid",
+    "progress": "{done} of {total} done",
+    "completed": "Great job! All defenses completed today.",
+    "resetNotice": "Daily routine resets at midnight"
+  },
+  "share": {
+    "button": "Share Report",
+    "modalTitle": "Share Air Quality Card",
+    "formatSquare": "Square (1:1)",
+    "formatStory": "Story (9:16)",
+    "shareWhatsApp": "Share via WhatsApp",
+    "downloadPng": "Download Image",
+    "copySummary": "Copy Text Summary",
+    "copied": "Copied to clipboard!",
+    "watermark": "VayuRaksha • Urban Air Quality Assistant",
+    "summaryTemplate": "🚨 {location} AQI is {aqi} ({category}) today.\nAction Plan for {persona}:\n{tips}\nStay safe! Check live data at: {url}"
+  },
+  "common": {
+    "loading": "Loading live data...",
+    "errorTitle": "Unable to fetch live pollution data",
+    "errorDesc": "Please check your network connection or try searching another Indian station.",
+    "retry": "Retry",
+    "close": "Close"
+  }
+}

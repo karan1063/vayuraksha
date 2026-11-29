@@ -8,14 +8,14 @@ import React from 'react';
  * - Detailed character silhouettes: children walking & playing in park
  * - Organic drifting haze layers
  */
-export function SceneAverage() {
+export function SceneAverage({ isDelhi = false }) {
   return (
     <svg
       viewBox="0 0 1440 560"
       preserveAspectRatio="xMidYMid slice"
       className="scene-svg scene-average-svg"
       role="img"
-      aria-label="Moderate air quality: hazy sky over India Gate and monuments silhouette with children outdoors"
+      aria-label="Moderate air quality: hazy sky over city skyline silhouette"
     >
       <defs>
         {/* Sky Haze Gradient */}
@@ -112,61 +112,90 @@ export function SceneAverage() {
         <circle cx="795" cy="205" r="4.5" />
         <rect x="788" y="215" width="14" height="6" rx="1" />
 
-        {/* ICONIC INDIA GATE SILHOUETTE */}
-        <g id="india-gate-accurate" transform="translate(830, 185)">
-          {/* Base Plinth */}
-          <rect x="-10" y="225" width="160" height="20" rx="2" />
-          <rect x="-4" y="215" width="148" height="10" rx="1" />
+        {/* Midground Skyline: India Gate strictly for Delhi, generic urban skyline for other cities */}
+        {isDelhi ? (
+          <>
+            {/* ICONIC INDIA GATE SILHOUETTE (Delhi NCR) */}
+            <g id="india-gate-accurate" transform="translate(830, 185)">
+              {/* Base Plinth */}
+              <rect x="-10" y="225" width="160" height="20" rx="2" />
+              <rect x="-4" y="215" width="148" height="10" rx="1" />
 
-          {/* Left Main Pier */}
-          <rect x="6" y="55" width="38" height="160" />
-          {/* Left Pier moldings */}
-          <rect x="3" y="65" width="44" height="5" />
-          <rect x="3" y="145" width="44" height="5" />
+              {/* Left Main Pier */}
+              <rect x="6" y="55" width="38" height="160" />
+              <rect x="3" y="65" width="44" height="5" />
+              <rect x="3" y="145" width="44" height="5" />
 
-          {/* Right Main Pier */}
-          <rect x="96" y="55" width="38" height="160" />
-          {/* Right Pier moldings */}
-          <rect x="93" y="65" width="44" height="5" />
-          <rect x="93" y="145" width="44" height="5" />
+              {/* Right Main Pier */}
+              <rect x="96" y="55" width="38" height="160" />
+              <rect x="93" y="65" width="44" height="5" />
+              <rect x="93" y="145" width="44" height="5" />
 
-          {/* Center Archway with inner depth */}
-          <path d="M 44,130 C 44,95 96,95 96,130 L 96,215 L 44,215 Z" fill="#2d3748" />
-          <path d="M 50,135 C 50,105 90,105 90,135 L 90,215 L 50,215 Z" fill="#1a202c" />
+              {/* Center Archway with inner depth */}
+              <path d="M 44,130 C 44,95 96,95 96,130 L 96,215 L 44,215 Z" fill="#2d3748" />
+              <path d="M 50,135 C 50,105 90,105 90,135 L 90,215 L 50,215 Z" fill="#1a202c" />
 
-          {/* Side Small Arches on Piers */}
-          <path d="M 18,150 C 18,135 32,135 32,150 L 32,185 L 18,185 Z" fill="#2d3748" />
-          <path d="M 108,150 C 108,135 122,135 122,150 L 122,185 L 108,185 Z" fill="#2d3748" />
+              {/* Side Small Arches on Piers */}
+              <path d="M 18,150 C 18,135 32,135 32,150 L 32,185 L 18,185 Z" fill="#2d3748" />
+              <path d="M 108,150 C 108,135 122,135 122,150 L 122,185 L 108,185 Z" fill="#2d3748" />
 
-          {/* Main Arch Vault Spandrel & Frieze */}
-          <rect x="0" y="40" width="140" height="18" />
+              {/* Main Arch Vault Spandrel & Frieze */}
+              <rect x="0" y="40" width="140" height="18" />
 
-          {/* Entablature & Cornice */}
-          <rect x="-8" y="26" width="156" height="14" rx="1" />
-          <rect x="-14" y="20" width="168" height="8" rx="1" />
+              {/* Entablature & Cornice */}
+              <rect x="-8" y="26" width="156" height="14" rx="1" />
+              <rect x="-14" y="20" width="168" height="8" rx="1" />
 
-          {/* Stepped Attic with 'INDIA' inscription band */}
-          <rect x="4" y="6" width="132" height="15" rx="1" />
-          <rect x="18" y="-4" width="104" height="11" rx="1" />
+              {/* Stepped Attic with 'INDIA' inscription band */}
+              <rect x="4" y="6" width="132" height="15" rx="1" />
+              <rect x="18" y="-4" width="104" height="11" rx="1" />
 
-          {/* Top Cenotaph Urn / Bowl */}
-          <path d="M 58,-4 C 58,-12 82,-12 82,-4 Z" />
-        </g>
+              {/* Top Cenotaph Urn / Bowl */}
+              <path d="M 58,-4 C 58,-12 82,-12 82,-4 Z" />
+            </g>
 
-        {/* Classic Heritage Chhatri Dome beside India Gate */}
-        <g transform="translate(1015, 230)">
-          {/* Domed Roof */}
-          <path d="M 0,40 C 0,15 30,15 30,40 Z" />
-          {/* Finial / Kalash */}
-          <line x1="15" y1="5" x2="15" y2="15" stroke="#334155" strokeWidth="2" />
-          <circle cx="15" cy="4" r="2.5" />
-          {/* Chhatri Pillars */}
-          <rect x="2" y="40" width="4" height="45" />
-          <rect x="13" y="40" width="4" height="45" />
-          <rect x="24" y="40" width="4" height="45" />
-          {/* Substructure */}
-          <rect x="-4" y="85" width="38" height="120" />
-        </g>
+            {/* Classic Heritage Chhatri Dome beside India Gate */}
+            <g transform="translate(1015, 230)">
+              <path d="M 0,40 C 0,15 30,15 30,40 Z" />
+              <line x1="15" y1="5" x2="15" y2="15" stroke="#334155" strokeWidth="2" />
+              <circle cx="15" cy="4" r="2.5" />
+              <rect x="2" y="40" width="4" height="45" />
+              <rect x="13" y="40" width="4" height="45" />
+              <rect x="24" y="40" width="4" height="45" />
+              <rect x="-4" y="85" width="38" height="120" />
+            </g>
+          </>
+        ) : (
+          /* GENERIC MODERN CITY SKYLINE (For all non-Delhi cities like Bhopal, Mumbai, Bengaluru, etc.) */
+          <g id="generic-city-skyline" transform="translate(800, 175)">
+            {/* Building 1: Tall Commercial Tower with Antennas */}
+            <rect x="15" y="45" width="48" height="210" rx="2" />
+            <line x1="39" y1="15" x2="39" y2="45" stroke="#334155" strokeWidth="2.5" />
+            <circle cx="39" cy="12" r="3" fill="#e2e8f0" />
+            <rect x="22" y="60" width="12" height="15" fill="#f8fafc" opacity="0.4" />
+            <rect x="42" y="60" width="12" height="15" fill="#f8fafc" opacity="0.4" />
+            <rect x="22" y="85" width="12" height="15" fill="#f8fafc" opacity="0.4" />
+            <rect x="42" y="85" width="12" height="15" fill="#f8fafc" opacity="0.4" />
+            <rect x="22" y="110" width="12" height="15" fill="#f8fafc" opacity="0.4" />
+            <rect x="42" y="110" width="12" height="15" fill="#f8fafc" opacity="0.4" />
+
+            {/* Building 2: Tiered High-rise */}
+            <rect x="75" y="85" width="60" height="170" rx="2" />
+            <rect x="85" y="65" width="40" height="20" rx="1" />
+            <line x1="105" y1="40" x2="105" y2="65" stroke="#334155" strokeWidth="2" />
+
+            {/* Building 3: Modern Glass Facade Block */}
+            <rect x="145" y="115" width="55" height="140" rx="2" />
+            <rect x="152" y="125" width="40" height="10" fill="#f8fafc" opacity="0.35" />
+            <rect x="152" y="145" width="40" height="10" fill="#f8fafc" opacity="0.35" />
+            <rect x="152" y="165" width="40" height="10" fill="#f8fafc" opacity="0.35" />
+
+            {/* Building 4: Telecom Tower & Office */}
+            <rect x="210" y="145" width="45" height="110" rx="2" />
+            <line x1="232" y1="85" x2="232" y2="145" stroke="#334155" strokeWidth="2" />
+            <circle cx="232" cy="80" r="4" fill="#cbd5e1" />
+          </g>
+        )}
       </g>
 
       {/* Atmospheric Midground Haze Streamer */}

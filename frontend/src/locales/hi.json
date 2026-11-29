@@ -1,0 +1,117 @@
+{
+  "app": {
+    "title": "वायु रक्षा",
+    "subtitle": "शहरी वायु गुणवत्ता एवं स्मॉग सुरक्षा सहायक",
+    "trustLineModelled": "CAMS / Open-Meteo से मॉडल किया गया डेटा • प्रति घंटे अपडेट",
+    "trustLineLive": "{station} से लाइव डेटा • {time}",
+    "trustLine": "CAMS / Open-Meteo से मॉडल किया गया डेटा • प्रति घंटे अपडेट"
+  },
+  "nav": {
+    "viewHistory": "इतिहास देखें",
+    "lightMode": "लाइट मोड",
+    "darkMode": "डार्क मोड",
+    "share": "शेयर कार्ड"
+  },
+  "steps": {
+    "step1": "1",
+    "locationTitle": "स्थान चुनें (लाइव प्रदूषण डेटा)",
+    "step2": "2",
+    "personaTitle": "अपनी प्रोफ़ाइल चुनें",
+    "analyzeBtn": "स्मॉग डेटा विश्लेषित करें",
+    "analyzingBtn": "लाइव स्मॉग डेटा विश्लेषित हो रहा है...",
+    "helperLocation": "कृपया विश्लेषण के लिए शहर खोजें या जीपीएस चालू करें",
+    "helperPersona": "कृपया ऊपर एक प्रोफ़ाइल चुनें"
+  },
+  "search": {
+    "placeholder": "शहर, इलाका या स्टेशन खोजें (उदा. Delhi, Bandra, Indirapuram)...",
+    "searchBtn": "खोजें",
+    "locatingGps": "जीपीएस ट्रैक हो रहा है...",
+    "gpsActive": "GPS Active",
+    "useGps": "मेरा स्थान",
+    "viaGps": "(जीपीएस द्वारा)",
+    "switchToManual": "मैन्युअल शहर चुनें",
+    "quickPicks": "लोकप्रिय शहर:",
+    "moreCities": "अन्य शहर"
+  },
+  "personas": {
+    "daily_commuter": {
+      "title": "दैनिक यात्री",
+      "desc": "सड़क/मेट्रो यात्रा, पीक स्मॉग समय"
+    },
+    "family_with_toddlers": {
+      "title": "बच्चों वाला परिवार",
+      "desc": "कमरे की सुरक्षा, खेलने का समय"
+    },
+    "elderly_at_home": {
+      "title": "घर पर वरिष्ठ नागरिक",
+      "desc": "श्वसन सुरक्षा, घरेलू उपाय"
+    },
+    "student": {
+      "title": "विद्यार्थी / छात्र",
+      "desc": "कैंपस यात्रा, खेल व अध्ययन समय"
+    },
+    "outdoor_worker": {
+      "title": "बाहरी श्रमिक",
+      "desc": "भारी धूल से बचाव, N95 सील"
+    }
+  },
+  "aqi": {
+    "scale": "भारतीय राष्ट्रीय एक्यूआई पैमाना (NAQI / CPCB)",
+    "good": "अच्छा",
+    "satisfactory": "संतोषजनक",
+    "moderate": "मध्यम",
+    "poor": "खराब",
+    "very_poor": "बहुत खराब",
+    "severe": "गंभीर",
+    "dominant": "प्रमुख प्रदूषक",
+    "safeLimit": "सुरक्षित सीमा",
+    "lastUpdated": "अंतिम अपडेट",
+    "minAgo": "मिनट पहले",
+    "justNow": "अभी-अभी",
+    "refresh": "ताज़ा डेटा प्राप्त करें",
+    "station": "स्टेशन / स्थान",
+    "modelledEstimate": "मॉडल अनुमान",
+    "liveStation": "लाइव स्टेशन"
+  },
+  "forecast": {
+    "title": "वायु गुणवत्ता पूर्वानुमान और सुरक्षित समय",
+    "next24Hours": "अगले 24 घंटे",
+    "threeDays": "3 दिन",
+    "bestWindow": "सर्वश्रेष्ठ समय",
+    "worstWindow": "बचने योग्य समय",
+    "bestDay": "सर्वश्रेष्ठ दिन",
+    "worstDay": "सबसे प्रदूषित दिन",
+    "now": "अभी",
+    "estimatedNotice": "स्थानीय फैलाव मॉडल पर आधारित अनुमानित डेटा",
+    "personaAdvicePrefix": "व्यक्तिगत दिनचर्या सुझाव:",
+    "flatNotice": "एक्यूआई पूरे दिन {category} बना रहेगा। पूरे दिन सावधानी बरतें।"
+  },
+  "checklist": {
+    "title": "आज की कार्य योजना:",
+    "subtitle": "वर्तमान वायु गुणवत्ता और संवेदनशीलता के आधार पर व्यक्तिगत सुरक्षा उपाय",
+    "doCol": "क्या करें (Do)",
+    "avoidCol": "क्या न करें (Avoid)",
+    "progress": "{done} में से {total} पूर्ण",
+    "completed": "बहुत बढ़िया! आज की सभी सुरक्षा सावधानियाँ पूरी हुईं।",
+    "resetNotice": "दैनिक दिनचर्या हर मध्यरात्रि रीसेट होती है"
+  },
+  "share": {
+    "button": "रिपोर्ट शेयर करें",
+    "modalTitle": "वायु गुणवत्ता कार्ड शेयर करें",
+    "formatSquare": "स्क्वायर (1:1)",
+    "formatStory": "स्टोरी (9:16)",
+    "shareWhatsApp": "व्हाट्सएप पर शेयर करें",
+    "downloadPng": "कार्ड डाउनलोड करें",
+    "copySummary": "टेक्स्ट कॉपी करें",
+    "copied": "क्लिपबोर्ड पर कॉपी हो गया!",
+    "watermark": "वायु रक्षा • Urban Air Quality Assistant",
+    "summaryTemplate": "🚨 आज {location} का AQI {aqi} ({category}) है।\n{persona} के लिए सुरक्षा सुझाव:\n{tips}\nसुरक्षित रहें! लाइव डेटा यहाँ देखें: {url}"
+  },
+  "common": {
+    "loading": "डेटा लोड हो रहा है...",
+    "errorTitle": "लाइव प्रदूषण डेटा प्राप्त नहीं हो सका",
+    "errorDesc": "कृपया अपना नेटवर्क कनेक्शन जांचें या किसी अन्य भारतीय स्टेशन को खोजें।",
+    "retry": "पुनः प्रयास करें",
+    "close": "बंद करें"
+  }
+}

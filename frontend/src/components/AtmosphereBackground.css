@@ -33,6 +33,33 @@
   background: linear-gradient(180deg, #15201F 0%, #1A2222 35%, #2B1A1E 75%, #351C22 100%) !important;
 }
 
+/* ==========================================================
+   DARK THEME ATMOSPHERE OVERRIDE
+   Ensures theme toggle switches background instantly to dark mode
+   ========================================================== */
+[data-theme="dark"] .atmosphere-container,
+[data-theme="dark"][data-scene] .atmosphere-container,
+[data-theme="dark"] [data-scene] .atmosphere-container,
+html[data-theme="dark"] .atmosphere-container,
+body[data-theme="dark"] .atmosphere-container {
+  background: linear-gradient(180deg, #0F1A17 0%, #14221E 50%, #0D1614 100%) !important;
+}
+
+[data-theme="dark"] .celestial-orb {
+  background: radial-gradient(circle, rgba(47, 111, 104, 0.25) 0%, rgba(15, 26, 23, 0.5) 60%, transparent 80%) !important;
+  box-shadow: 0 0 100px 45px rgba(22, 36, 31, 0.5) !important;
+}
+
+[data-theme="dark"] .fog-layer-1 {
+  background: radial-gradient(ellipse at 50% 60%, rgba(47, 111, 104, 0.08) 0%, transparent 70%);
+  opacity: 0.25;
+}
+
+[data-theme="dark"] .fog-layer-2 {
+  background: radial-gradient(ellipse at 30% 75%, rgba(138, 162, 158, 0.05) 0%, transparent 65%);
+  opacity: 0.2;
+}
+
 /* Ambient Celestial Orb Glow */
 .celestial-orb {
   position: absolute;

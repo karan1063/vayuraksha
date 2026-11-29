@@ -20,8 +20,9 @@ export function getSceneFromAqi(aqi) {
   return 'serious';
 }
 
-export function IllustratedHeroScene({ aqi = 0 }) {
+export function IllustratedHeroScene({ aqi = 0, city = '' }) {
   const activeScene = getSceneFromAqi(aqi);
+  const isDelhi = Boolean(city && city.toLowerCase().includes('delhi'));
 
   return (
     <div className="illustrated-hero-scene-wrapper" aria-hidden="true">
@@ -32,7 +33,7 @@ export function IllustratedHeroScene({ aqi = 0 }) {
 
       {/* Scene 2: Average (51-150) */}
       <div className={`scene-layer ${activeScene === 'average' ? 'active' : ''}`}>
-        <SceneAverage />
+        <SceneAverage isDelhi={isDelhi} />
       </div>
 
       {/* Scene 3: Serious (151+) */}

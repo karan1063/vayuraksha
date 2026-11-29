@@ -1,27 +1,63 @@
 import React from 'react';
 import { Brand } from './Brand';
-import { HistoryIcon } from './Icons';
+import { HistoryIcon, SunIcon, MoonIcon } from './Icons';
 
-export function Header({ language, onToggleLanguage, onOpenHistory, historyCount }) {
+export function Header({
+  language,
+  onSetLanguage,
+  theme = 'light',
+  onToggleTheme,
+  onOpenHistory,
+  historyCount
+}) {
   const isHi = language === 'hi';
+  const isDark = theme === 'dark';
 
   return (
     <header className="app-header glass-panel">
       <Brand language={language} />
 
       <div className="header-actions">
+        {/* Segmented EN | हिन्दी Language Toggle */}
+        <div className="lang-segmented-control" role="radiogroup" aria-label="Language selection">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!isHi}
+            className={`lang-segment-btn ${!isHi ? 'active' : ''}`}
+            onClick={() => onSetLanguage('en')}
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={isHi}
+            className={`lang-segment-btn ${isHi ? 'active' : ''}`}
+            onClick={() => onSetLanguage('hi')}
+          >
+            हिन्दी
+          </button>
+        </div>
+
+        {/* Theme Dark / Light Toggle */}
         <button
-          className="lang-toggle"
-          onClick={onToggleLanguage}
-          title={isHi ? "Switch to English" : "हिन्दी में बदलें"}
+          type="button"
+          className="icon-btn theme-toggle-btn"
+          onClick={onToggleTheme}
+          aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+          title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
         >
-          <span>{isHi ? "English" : "हिन्दी"}</span>
+          {isDark ? <SunIcon size={18} /> : <MoonIcon size={18} />}
         </button>
 
+        {/* History Drawer Trigger */}
         <button
+          type="button"
           className="icon-btn"
           onClick={onOpenHistory}
           title={isHi ? "इतिहास देखें" : "View History"}
+          aria-label={isHi ? "इतिहास देखें" : "View History"}
         >
           <HistoryIcon size={18} />
           {historyCount > 0 && (

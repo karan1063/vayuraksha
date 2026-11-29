@@ -1,15 +1,23 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { IllustratedHeroScene } from './scenes/IllustratedHeroScene';
 import {
-  getSceneConfig,
-  formatISTDateTime,
-  getRelativeTimeMinutes,
-  calculateMarkerPercent
+  formatISTDateTime
 } from '../utils/aqiUtils';
-import { ExternalLinkIcon, LocateIcon, Share2Icon, HeartIcon, MapPinIcon } from './Icons';
+import {
+  getIndianAqiTier,
+  calculateNaqiMarkerPercent,
+  formatTimeAgo
+} from '../services/dataAdapter';
+import {
+  MapPinIcon,
+  CrosshairIcon,
+  HeartIcon,
+  Share2Icon,
+  ExternalLinkIcon
+} from './Icons';
 
 /**
- * Animated count-up component for the big AQI number
+ * Animated Number Counter for Smooth AQI Transition
  */
 function AnimatedAqiNumber({ value, duration = 800 }) {
   const [displayValue, setDisplayValue] = useState(() => (value !== null && value !== undefined ? Number(value) : null));
@@ -21,48 +29,50 @@ function AnimatedAqiNumber({ value, duration = 800 }) {
       return;
     }
 
-    const startVal = prevValue.current ?? 0;
+    const startVal = prevValue.current || 0;
     const endVal = Number(value);
+    prevValue.current = endVal;
+
     if (startVal === endVal) {
       setDisplayValue(endVal);
       return;
     }
 
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setDisplayValue(endVal);
-      prevValue.current = endVal;
-      return;
-    }
-
-    let startTime = null;
-    let frameId;
+    let startTimestamp = null;
+    let animationFrameId = null;
 
     const step = (timestamp) => {
-      if (!startTime) startTime = timestamp;
-      const progress = Math.min((timestamp - startTime) / duration, 1);
+      if (!startTimestamp) startTimestamp = timestamp;
+      const elapsed = timestamp - startTimestamp;
+      const progress = Math.min(elapsed / duration, 1);
+      // Ease out cubic
       const ease = 1 - Math.pow(1 - progress, 3);
       const current = Math.round(startVal + (endVal - startVal) * ease);
       setDisplayValue(current);
 
       if (progress < 1) {
-        frameId = requestAnimationFrame(step);
-      } else {
-        prevValue.current = endVal;
+        animationFrameId = requestAnimationFrame(step);
       }
     };
 
-    frameId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frameId);
+    animationFrameId = requestAnimationFrame(step);
+
+    return () => {
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+    };
   }, [value, duration]);
 
-  if (displayValue === null || displayValue === undefined) {
+  if (displayValue === null || isNaN(displayValue)) {
     return <span>--</span>;
   }
+
   return <span>{displayValue}</span>;
 }
 
 export function AQIHero({
   aqiData,
+  location, // Single source of truth location object: { name, lat, lon, source }
+  sourceInfo,
   language,
   onUseCurrentLocation,
   isDetectingLocation
@@ -74,75 +84,83 @@ export function AQIHero({
   const pm25 = aqiData.pm25;
   const pm10 = aqiData.pm10;
 
-  // Scene configuration: Good (0-50), Average (51-150), Serious (151+)
-  const sceneConfig = useMemo(() => getSceneConfig(aqi), [aqi]);
+  // Single shared source of truth for Indian NAQI category & colors
+  const tier = useMemo(() => getIndianAqiTier(aqi), [aqi]);
 
-  // Marker percentage on scale bar
-  const markerPercent = useMemo(() => calculateMarkerPercent(aqi), [aqi]);
+  // Marker percentage on scale bar using Indian NAQI scale
+  const markerPercent = useMemo(() => calculateNaqiMarkerPercent(aqi), [aqi]);
 
-  // IST formatted timestamp and relative time
-  const istTimeStr = useMemo(() => formatISTDateTime(aqiData.updated_at), [aqiData.updated_at]);
-  const relativeTimeStr = useMemo(() => getRelativeTimeMinutes(aqiData.updated_at), [aqiData.updated_at]);
+  // Timestamp formatting
+  const updatedAt = sourceInfo?.updatedAt || aqiData.updated_at;
+  const istTimeStr = useMemo(() => formatISTDateTime(updatedAt), [updatedAt]);
+  const relativeTimeStr = useMemo(() => formatTimeAgo(updatedAt), [updatedAt]);
 
   const [isCopied, setIsCopied] = useState(false);
   const [isFavorited, setIsFavorited] = useState(false);
 
-  // Clean location label: preserve "Current location (Bhopal-area, India)" or "<Place name>, India"
+  // Clean location label derived from single source location
   const displayLocation = useMemo(() => {
-    let name = aqiData.station_name || (isHi ? "वर्तमान स्थान, भारत" : "Current Location, India");
-    if (name.startsWith("Current location (") || name.startsWith("Current Location (")) {
-      return name;
+    if (location?.name) {
+      return location.name
+        .replace(/\s*\([^)]*Open-Meteo[^)]*\)/gi, '')
+        .replace(/\s*\([^)]*Station[^)]*\)/gi, '')
+        .replace(/(,\s*India)+/gi, '')
+        .trim();
     }
+    let name = aqiData.station_name || (isHi ? "वर्तमान स्थान, भारत" : "Delhi NCR, India");
     name = name.replace(/\s*\([^)]*Open-Meteo[^)]*\)/gi, '').replace(/\s*\([^)]*Station[^)]*\)/gi, '');
-    if (aqiData.data_type === 'station' && !name.toLowerCase().includes('station')) {
-      name = `${name} (Station)`;
-    }
-    name = name.replace(/(,\s*India)+/gi, ', India');
+    name = name.replace(/(,\s*India)+/gi, '');
     return name.trim();
-  }, [aqiData.station_name, aqiData.data_type, isHi]);
+  }, [location?.name, aqiData.station_name, isHi]);
 
   const handleShareClick = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
-      setIsCopied(true);
-      setTimeout(() => setIsCopied(false), 2000);
+    if (typeof window !== 'undefined') {
+      const shareUrl = window.location.href;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(shareUrl).then(() => {
+          setIsCopied(true);
+          setTimeout(() => setIsCopied(false), 2000);
+        });
+      }
     }
   };
 
-  const dataTypeLabel = aqiData.data_type === 'sensor' || aqiData.data_type === 'station'
-    ? (isHi ? 'स्टेशन रीडिंग' : 'STATION READING')
-    : (isHi ? 'मॉडल अनुमान' : 'MODELLED ESTIMATE');
+  const handleFavoriteClick = () => {
+    setIsFavorited(!isFavorited);
+  };
 
-  const sourceName = aqiData.source_name || "Copernicus Atmosphere Monitoring Service (CAMS) / Open-Meteo";
+  // Honest source information
+  const isModelled = sourceInfo?.isModelled ?? (aqiData.data_type === 'model' || aqiData.data_type === 'modelled');
+  const dataTypeLabel = isModelled
+    ? (isHi ? "मॉडल अनुमान" : "MODELLED ESTIMATE")
+    : (isHi ? "लाइव स्टेशन" : "LIVE STATION");
+
+  const sourceName = sourceInfo?.name || aqiData.source_name || (isModelled ? "Copernicus Atmosphere (CAMS) / Open-Meteo" : "Central Pollution Control Board (CPCB)");
 
   return (
-    <section
-      className={`aqi-hero-banner scene-${sceneConfig.sceneKey}`}
-      aria-label="Real-time Air Quality Hero Banner"
-    >
-      {/* Dynamic Animated Scene in background (SceneGood / SceneAverage / SceneSerious) */}
-      <IllustratedHeroScene aqi={aqi} />
+    <section className="aqi-hero-banner" aria-label="Real-time Air Quality Hero Banner">
+      {/* City-aware atmospheric illustration (India Gate only for Delhi NCR, generic skyline otherwise) */}
+      <IllustratedHeroScene aqi={aqi} city={displayLocation} />
 
-      {/* Floating Top-Right Actions */}
+      {/* Floating Action Buttons */}
       <div className="banner-floating-actions">
-        {onUseCurrentLocation && (
-          <button
-            type="button"
-            className="banner-action-btn banner-action-locate"
-            onClick={onUseCurrentLocation}
-            disabled={isDetectingLocation}
-            title={isHi ? "ब्राउज़र जीपीएस से स्थान खोजें" : "Locate my position"}
-          >
-            <LocateIcon size={14} className={isDetectingLocation ? "animate-spin" : ""} />
-            <span>{isDetectingLocation ? (isHi ? "खोज रहे हैं..." : "Locating...") : (isHi ? "मेरी लोकेशन" : "Locate me")}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          className={`banner-action-btn ${isDetectingLocation ? 'loading' : ''}`}
+          onClick={onUseCurrentLocation}
+          title={isHi ? "ब्राउज़र जीपीएस से स्थान ट्रैक करें" : "Detect Location via GPS"}
+          aria-label="Use Current Location"
+          disabled={isDetectingLocation}
+        >
+          <CrosshairIcon size={16} />
+          <span>{isDetectingLocation ? (isHi ? "जीपीएस ट्रैक हो रहा है..." : "Locating...") : (isHi ? "स्थान" : "Location")}</span>
+        </button>
 
         <button
           type="button"
-          className={`banner-action-btn banner-action-icon ${isFavorited ? 'active' : ''}`}
-          onClick={() => setIsFavorited(!isFavorited)}
-          title={isFavorited ? "Saved to Favorites" : "Add to Favorites"}
+          className={`banner-action-btn banner-action-icon ${isFavorited ? 'favorited' : ''}`}
+          onClick={handleFavoriteClick}
+          title={isFavorited ? "Saved to favorites" : "Favorite this city"}
           aria-label="Favorite"
         >
           <HeartIcon size={16} fill={isFavorited ? "currentColor" : "none"} />
@@ -159,27 +177,27 @@ export function AQIHero({
         </button>
       </div>
 
-      {/* Frosted Glass Card on the Left (EXACT layout of reference image) */}
+      {/* Frosted Glass Card on the Left */}
       <div className="banner-frosted-card">
         {/* Card Header Row */}
         <div className="card-header-row">
           <div className="card-header-title-wrap">
             <span
               className="card-live-dot"
-              style={{ backgroundColor: sceneConfig.numberColor }}
+              style={{ backgroundColor: tier.color }}
             />
             <h1 className="card-header-title">
-              {isHi ? "रीयल-टाइम वायु गुणवत्ता सूचकांक (AQI)" : "Real-time Air Quality Index (AQI)"}
+              {isHi ? "राष्ट्रीय वायु गुणवत्ता सूचकांक (NAQI)" : "National Air Quality Index (NAQI)"}
             </h1>
           </div>
           <div
             className="card-scene-pill"
             style={{
-              borderColor: sceneConfig.numberColor,
-              color: sceneConfig.numberColor
+              borderColor: tier.color,
+              color: tier.color
             }}
           >
-            {sceneConfig.sceneLabel}
+            {isHi ? tier.labelHi : tier.labelEn}
           </div>
         </div>
 
@@ -197,11 +215,11 @@ export function AQIHero({
             <ExternalLinkIcon size={12} />
           </a>
           <div className="card-timestamp-text">
-            {isHi ? "अंतिम अपडेट:" : "Last Updated:"} {istTimeStr} (Local Time){relativeTimeStr ? ` (${relativeTimeStr})` : ''}
+            {isHi ? "अंतिम अपडेट:" : "Last Updated:"} {istTimeStr} {relativeTimeStr ? `(${relativeTimeStr})` : ''}
           </div>
         </div>
 
-        {/* Inner Recessed Dark Stats Card */}
+        {/* Inner Recessed Stats Card */}
         <div className="card-inner-recessed">
           <div className="inner-metrics-split">
             {/* Left: Live AQI stat & status pill */}
@@ -209,29 +227,30 @@ export function AQIHero({
               <div className="inner-live-tag">
                 <span
                   className="inner-live-dot"
-                  style={{ backgroundColor: sceneConfig.numberColor }}
+                  style={{ backgroundColor: tier.color }}
                 />
                 <span>LIVE AQI</span>
               </div>
               <div
                 className="inner-huge-number"
-                style={{ color: sceneConfig.numberColor }}
+                style={{ color: tier.color }}
               >
                 <AnimatedAqiNumber value={aqi} duration={800} />
               </div>
-              <div className="inner-sub-label">AQI (US)</div>
+              <div className="inner-sub-label">NAQI (CPCB Scale)</div>
               <div
                 className="inner-status-chip"
                 style={{
-                  borderColor: sceneConfig.numberColor,
-                  color: sceneConfig.numberColor
+                  borderColor: tier.color,
+                  color: tier.color,
+                  backgroundColor: tier.bgColor
                 }}
               >
-                {isHi ? `वायु गुणवत्ता ${sceneConfig.statusText} है` : `Air Quality is ${sceneConfig.statusText}`}
+                {isHi ? `हवा की गुणवत्ता ${tier.labelHi} है` : `Air Quality is ${tier.labelEn}`}
               </div>
             </div>
 
-            {/* Right: PM2.5 & PM10 square stat boxes */}
+            {/* Right: PM2.5 & PM10 stat boxes */}
             <div className="inner-pm-boxes-col">
               <div className="pm-metric-box">
                 <div className="pm-metric-label">PM2.5</div>
@@ -251,25 +270,26 @@ export function AQIHero({
             </div>
           </div>
 
-          {/* Color Scale Bar */}
+          {/* Indian NAQI Color Scale Bar */}
           <div className="card-scale-bar-section">
             <div className="scale-category-labels">
-              <span style={{ color: '#10b981' }}>GOOD</span>
-              <span style={{ color: '#eab308' }}>MODERATE</span>
-              <span style={{ color: '#f97316' }}>POOR</span>
-              <span style={{ color: '#ef4444' }}>UNHEALTHY</span>
-              <span style={{ color: '#dc2626' }}>HAZARDOUS</span>
+              <span style={{ color: '#2E9E6B' }}>{isHi ? "अच्छा" : "GOOD"}</span>
+              <span style={{ color: '#68BB59' }}>{isHi ? "संतोषजनक" : "SATISFACTORY"}</span>
+              <span style={{ color: '#F4B400' }}>{isHi ? "मध्यम" : "MODERATE"}</span>
+              <span style={{ color: '#FF7E00' }}>{isHi ? "खराब" : "POOR"}</span>
+              <span style={{ color: '#D9383A' }}>{isHi ? "बहुत खराब" : "VERY POOR"}</span>
+              <span style={{ color: '#7E0023' }}>{isHi ? "गंभीर" : "SEVERE"}</span>
             </div>
 
             <div className="scale-track-container">
               <div
                 className="scale-marker-pin"
                 style={{ left: `${markerPercent}%` }}
-                title={`Live AQI: ${aqi ?? '--'}`}
+                title={`Live NAQI: ${aqi ?? '--'} (${isHi ? tier.labelHi : tier.labelEn})`}
               >
                 <div
                   className="pin-core"
-                  style={{ backgroundColor: sceneConfig.numberColor }}
+                  style={{ backgroundColor: tier.color }}
                 />
               </div>
             </div>
@@ -278,16 +298,17 @@ export function AQIHero({
               <span>0</span>
               <span>50</span>
               <span>100</span>
-              <span>150</span>
               <span>200</span>
-              <span>301+</span>
+              <span>300</span>
+              <span>400</span>
+              <span>401+</span>
             </div>
           </div>
         </div>
 
         {/* Card Footer: Data Type & Source */}
         <div className="card-footer-meta">
-          <div className="card-data-type-chip">
+          <div className={`card-data-type-chip ${isModelled ? 'model' : 'station'}`}>
             {dataTypeLabel}
           </div>
           <div className="card-source-text">
